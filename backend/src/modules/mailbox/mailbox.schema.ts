@@ -6,7 +6,9 @@ import {
   text,
   boolean,
   timestamp,
+  jsonb,
 } from "drizzle-orm/pg-core";
+import type { FormParsingConfig } from "@help-desk/shared";
 import { timestamps } from "../../infra/db/schema-utils";
 import { organization } from "../organization/organization.schema";
 
@@ -27,6 +29,7 @@ export const mailbox = pgTable("mailbox", {
   smtpPasswordEncrypted: text("smtp_password_encrypted"),
   smtpSecure: boolean("smtp_secure").default(true).notNull(),
   isActive: boolean("is_active").default(true).notNull(),
+  formParsingConfig: jsonb("form_parsing_config").$type<FormParsingConfig | null>(),
   lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
   ...timestamps,
 });

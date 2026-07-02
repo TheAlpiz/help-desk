@@ -1,5 +1,21 @@
 import { z } from "zod";
 
+// Extraction of ticket fields from form-notification emails (web form → email
+// gateways). Field aliases extend the parser defaults; keys are canonical field
+// names (name, email, subject, message, phone), values are label variants as
+// they appear in the email body.
+export const formParsingConfigSchema = z.object({
+  enabled: z.boolean().default(false),
+  // Gateway sender addresses that trigger parsing. Exact address, or
+  // "@domain.com" to match a whole domain.
+  detectFrom: z.array(z.string()).default([]),
+  // Subject substrings that trigger parsing (case-insensitive).
+  detectSubject: z.array(z.string()).default([]),
+  fieldAliases: z.record(z.string(), z.array(z.string())).optional(),
+});
+
+export type FormParsingConfig = z.infer<typeof formParsingConfigSchema>;
+
 export const createMailboxSchema = z.object({
   organizationId: z.string().uuid(),
   emailAddress: z.string().email("validation.email"),
@@ -14,6 +30,7 @@ export const createMailboxSchema = z.object({
   smtpPassword: z.string().optional(),
   smtpSecure: z.boolean().default(true),
   isActive: z.boolean().optional(),
+  formParsingConfig: formParsingConfigSchema.nullable().optional(),
 });
 
 export const updateMailboxSchema = createMailboxSchema.partial().omit({ organizationId: true });

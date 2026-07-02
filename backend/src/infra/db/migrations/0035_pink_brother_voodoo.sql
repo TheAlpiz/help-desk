@@ -1,0 +1,1 @@
+ALTER TABLE "mailbox" ADD COLUMN "form_parsing_config" jsonb;

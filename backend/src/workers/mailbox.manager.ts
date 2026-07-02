@@ -76,6 +76,7 @@ export class MailboxManager {
         },
         mbx.organizationId,
         mbx.id,
+        mbx.formParsingConfig ?? null,
       );
 
       // Listen for unexpected disconnects from ImapFlow

@@ -1,6 +1,8 @@
 import { ImapFlow } from "imapflow";
 import { simpleParser, ParsedMail } from "mailparser";
 import sanitizeHtml from "sanitize-html";
+import type { FormParsingConfig } from "@help-desk/shared";
+import { EmailFormParser } from "../services/email-form-parser.service";
 import { TicketService } from "../modules/ticket/ticket.service";
 import { TicketFilterService } from "../modules/ticket-filter/ticket-filter.service";
 import { StorageService } from "../services/storage.service";
@@ -21,7 +23,8 @@ export class EmailIngestionWorker {
   constructor(
     private imapConfig: { host: string; port: number; secure: boolean; auth: { user: string; pass: string }; tls?: { rejectUnauthorized: boolean } },
     organizationId: string,
-    mailboxId: string
+    mailboxId: string,
+    private formParsingConfig: FormParsingConfig | null = null
   ) {
     this.organizationId = organizationId;
     this.mailboxId = mailboxId;
@@ -157,7 +160,30 @@ export class EmailIngestionWorker {
       return;
     }
 
-    const senderEmail = parsed.from?.value[0]?.address || "unknown@unknown.com";
+    let senderEmail = parsed.from?.value[0]?.address || "unknown@unknown.com";
+    let senderName = parsed.from?.value[0]?.name || senderEmail;
+    let subject = parsed.subject || "No Subject";
+
+    // Form-notification emails (web form → email gateway): the real requester
+    // is in the body, not the From header. Extract before the self-sender and
+    // filter checks so the effective sender is the actual person — otherwise
+    // a blocklisted gateway address would drop the mail entirely.
+    let formMessage: string | null = null;
+    if (EmailFormParser.shouldAttempt(this.formParsingConfig, senderEmail, subject)) {
+      const extracted = EmailFormParser.extract(
+        { text: parsed.text ?? undefined, html: typeof parsed.html === "string" ? parsed.html : undefined },
+        this.formParsingConfig,
+      );
+      if (extracted) {
+        console.log(
+          `EmailIngestionWorker: Form submission detected — requester ${extracted.email} (was ${senderEmail}).`,
+        );
+        senderEmail = extracted.email;
+        if (extracted.name) senderName = extracted.name;
+        if (extracted.subject) subject = extracted.subject;
+        if (extracted.message) formMessage = extracted.message;
+      }
+    }
 
     // Self-sender loop protection: if the sender is one of our own monitored
     // mailboxes (or the platform from-address), this is mail the system sent —
@@ -173,10 +199,7 @@ export class EmailIngestionWorker {
           allowedAttributes: { ...sanitizeHtml.defaults.allowedAttributes, img: ["src", "alt"] },
         })
       : "";
-    const content = safeHtml || parsed.text || "No Content";
-
-    const senderName = parsed.from?.value[0]?.name || senderEmail;
-    const subject = parsed.subject || "No Subject";
+    const content = formMessage || safeHtml || parsed.text || "No Content";
 
     // Inbound filter rules (admin-configured): drop blocked senders/subjects
     // before any ticket, contact, or attachment work happens.
