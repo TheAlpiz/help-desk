@@ -39,5 +39,23 @@
   "empty": {
     "title": "No mailboxes",
     "subtitle": "Connect an email account to start receiving tickets."
+  },
+  "formParsing": {
+    "title": "Form email parsing",
+    "description": "Extract the real requester from form-notification emails (contact forms that arrive as \"Name / Email / Subject / Message\" rows). The ticket is created for the person in the form, not the form gateway.",
+    "enable": "Enable form parsing",
+    "detectFrom": "Trigger senders",
+    "detectFromHint": "Comma separated. Exact address, or @domain.com to match a whole domain. Leave empty to check every email.",
+    "detectSubject": "Trigger subjects",
+    "detectSubjectHint": "Comma separated subject fragments, matched case-insensitively.",
+    "aliases": "Extra field labels",
+    "aliasesHint": "Optional. Comma separated label variants your form uses, added on top of the built-in Turkish/English ones.",
+    "fields": {
+      "name": "Name",
+      "email": "Email",
+      "subject": "Subject",
+      "message": "Message",
+      "phone": "Phone"
+    }
   }
 }

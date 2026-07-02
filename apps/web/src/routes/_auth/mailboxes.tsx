@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
 import { useAppStore } from "@/store";
-import { createMailboxSchema, updateMailboxSchema } from "@help-desk/shared";
+import { createMailboxSchema, updateMailboxSchema, type FormParsingConfig } from "@help-desk/shared";
 import { Button, Input, FormAlert, FormError, fieldErrors } from "@/components/ui";
 
 export const Route = createFileRoute("/_auth/mailboxes")({
@@ -28,6 +28,7 @@ type Mailbox = {
   smtpSecure: boolean;
   isActive: boolean;
   lastSyncAt?: string | null;
+  formParsingConfig?: FormParsingConfig | null;
 };
 
 type MailboxFormValues = {
@@ -42,6 +43,58 @@ type MailboxFormValues = {
   smtpUser: string;
   smtpPassword: string;
   smtpSecure: boolean;
+  formParsingEnabled: boolean;
+  formParsingFrom: string;
+  formParsingSubject: string;
+  aliasName: string;
+  aliasEmail: string;
+  aliasSubject: string;
+  aliasMessage: string;
+  aliasPhone: string;
+};
+
+// ─── Form-parsing config (form-notification email extraction) ─────────────────
+
+const splitList = (s: string): string[] =>
+  s.split(",").map((x) => x.trim()).filter(Boolean);
+
+const ALIAS_FIELDS = [
+  ["name", "aliasName"],
+  ["email", "aliasEmail"],
+  ["subject", "aliasSubject"],
+  ["message", "aliasMessage"],
+  ["phone", "aliasPhone"],
+] as const;
+
+const formParsingDefaults = (cfg?: FormParsingConfig | null) => ({
+  formParsingEnabled: cfg?.enabled ?? false,
+  formParsingFrom: (cfg?.detectFrom ?? []).join(", "),
+  formParsingSubject: (cfg?.detectSubject ?? []).join(", "),
+  aliasName: (cfg?.fieldAliases?.name ?? []).join(", "),
+  aliasEmail: (cfg?.fieldAliases?.email ?? []).join(", "),
+  aliasSubject: (cfg?.fieldAliases?.subject ?? []).join(", "),
+  aliasMessage: (cfg?.fieldAliases?.message ?? []).join(", "),
+  aliasPhone: (cfg?.fieldAliases?.phone ?? []).join(", "),
+});
+
+const buildFormParsingConfig = (v: MailboxFormValues): FormParsingConfig | null => {
+  const fieldAliases: Record<string, string[]> = {};
+  for (const [field, key] of ALIAS_FIELDS) {
+    const list = splitList(v[key]);
+    if (list.length > 0) fieldAliases[field] = list;
+  }
+  const detectFrom = splitList(v.formParsingFrom);
+  const detectSubject = splitList(v.formParsingSubject);
+  const hasAliases = Object.keys(fieldAliases).length > 0;
+  if (!v.formParsingEnabled && detectFrom.length === 0 && detectSubject.length === 0 && !hasAliases) {
+    return null;
+  }
+  return {
+    enabled: v.formParsingEnabled,
+    detectFrom,
+    detectSubject,
+    ...(hasAliases ? { fieldAliases } : {}),
+  };
 };
 
 // ─── Design tokens ────────────────────────────────────────────────────────────
@@ -230,6 +283,84 @@ function MailboxFormFields({ form }: { form: any }) {
           )}
         />
       </div>
+
+      {/* Form parsing */}
+      <div className="border-t border-outline-variant pt-4 space-y-3">
+        <h4 className="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
+          {t("formParsing.title")}
+        </h4>
+        <p className="text-[11px] text-on-surface-variant/50 leading-relaxed">
+          {t("formParsing.description")}
+        </p>
+        <form.Field
+          name="formParsingEnabled"
+          children={(field: any) => (
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={field.state.value}
+                onChange={(e: any) => field.handleChange(e.target.checked)}
+                className="w-4 h-4 rounded border-outline-variant accent-primary"
+              />
+              <span className="text-xs text-on-surface-variant">{t("formParsing.enable")}</span>
+            </label>
+          )}
+        />
+        <form.Subscribe
+          selector={(s: any) => s.values.formParsingEnabled}
+          children={(enabled: boolean) =>
+            enabled ? (
+              <div className="space-y-3">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] font-medium text-on-surface-variant/60">
+                    {t("formParsing.detectFrom")}
+                  </label>
+                  <form.Field
+                    name="formParsingFrom"
+                    children={(field: any) => (
+                      <Input dense value={field.state.value} onBlur={field.handleBlur} onChange={(e: any) => field.handleChange(e.target.value)} placeholder="noreply@forms.com, @gateway.com" />
+                    )}
+                  />
+                  <p className="text-[10px] text-on-surface-variant/40">{t("formParsing.detectFromHint")}</p>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] font-medium text-on-surface-variant/60">
+                    {t("formParsing.detectSubject")}
+                  </label>
+                  <form.Field
+                    name="formParsingSubject"
+                    children={(field: any) => (
+                      <Input dense value={field.state.value} onBlur={field.handleBlur} onChange={(e: any) => field.handleChange(e.target.value)} placeholder="Yeni destek mesajı, New support message" />
+                    )}
+                  />
+                  <p className="text-[10px] text-on-surface-variant/40">{t("formParsing.detectSubjectHint")}</p>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-medium text-on-surface-variant/60">
+                    {t("formParsing.aliases")}
+                  </label>
+                  <p className="text-[10px] text-on-surface-variant/40">{t("formParsing.aliasesHint")}</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ALIAS_FIELDS.map(([field, key]) => (
+                      <div key={key} className="flex flex-col gap-1">
+                        <label className="text-[10px] font-medium text-on-surface-variant/50">
+                          {t(`formParsing.fields.${field}`)}
+                        </label>
+                        <form.Field
+                          name={key}
+                          children={(f: any) => (
+                            <Input dense value={f.state.value} onBlur={f.handleBlur} onChange={(e: any) => f.handleChange(e.target.value)} />
+                          )}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : null
+          }
+        />
+      </div>
     </div>
   );
 }
@@ -255,6 +386,7 @@ function ConnectMailboxModal({ onClose }: { onClose: () => void }) {
       smtpUser: "",
       smtpPassword: "",
       smtpSecure: true,
+      ...formParsingDefaults(),
     } satisfies MailboxFormValues,
     validators: { onChange: (createMailboxSchema as any).omit({ organizationId: true }) },
     onSubmit: async ({ value }) => {
@@ -275,6 +407,8 @@ function ConnectMailboxModal({ onClose }: { onClose: () => void }) {
         if (value.smtpPort) payload.smtpPort = value.smtpPort;
         if (value.smtpUser) payload.smtpUser = value.smtpUser;
         if (value.smtpPassword) payload.smtpPassword = value.smtpPassword;
+        const formParsingConfig = buildFormParsingConfig(value);
+        if (formParsingConfig) payload.formParsingConfig = formParsingConfig;
 
         const res = await api.mailboxes.index.$post({ json: payload as any });
         const body = await res.json() as any;
@@ -333,6 +467,7 @@ function EditMailboxModal({ mailbox, onClose }: { mailbox: Mailbox; onClose: () 
       smtpUser: mailbox.smtpUser ?? "",
       smtpPassword: "",
       smtpSecure: mailbox.smtpSecure,
+      ...formParsingDefaults(mailbox.formParsingConfig),
     } satisfies MailboxFormValues,
     validators: { onChange: updateMailboxSchema as any },
     onSubmit: async ({ value }) => {
@@ -351,6 +486,8 @@ function EditMailboxModal({ mailbox, onClose }: { mailbox: Mailbox; onClose: () 
         if (value.smtpPort) payload.smtpPort = value.smtpPort;
         if (value.smtpUser) payload.smtpUser = value.smtpUser;
         if (value.smtpPassword) payload.smtpPassword = value.smtpPassword;
+        // Always sent on edit: clearing every field must null the config out.
+        payload.formParsingConfig = buildFormParsingConfig(value);
 
         const res = await api.mailboxes[":id"].$put({ param: { id: mailbox.id }, json: payload as any });
         const body = await res.json() as any;

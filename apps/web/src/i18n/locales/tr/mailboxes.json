@@ -39,5 +39,23 @@
   "empty": {
     "title": "Posta kutusu yok",
     "subtitle": "Talep almaya başlamak için bir e-posta hesabı bağlayın."
+  },
+  "formParsing": {
+    "title": "Form e-postası ayrıştırma",
+    "description": "Form bildirimi e-postalarından (\"Ad Soyad / E-posta / Konu / Mesaj\" satırları hâlinde gelen iletişim formları) gerçek talep sahibini çıkarır. Talep, form ağ geçidi yerine formu dolduran kişi adına oluşturulur.",
+    "enable": "Form ayrıştırmayı etkinleştir",
+    "detectFrom": "Tetikleyici gönderenler",
+    "detectFromHint": "Virgülle ayrılmış. Tam adres veya tüm alan adını eşleştirmek için @domain.com. Boş bırakılırsa her e-posta denetlenir.",
+    "detectSubject": "Tetikleyici konular",
+    "detectSubjectHint": "Virgülle ayrılmış konu parçaları, büyük/küçük harf duyarsız eşleştirilir.",
+    "aliases": "Ek alan etiketleri",
+    "aliasesHint": "İsteğe bağlı. Formunuzun kullandığı etiket varyantları, yerleşik Türkçe/İngilizce etiketlere ek olarak virgülle ayrılmış şekilde.",
+    "fields": {
+      "name": "Ad Soyad",
+      "email": "E-posta",
+      "subject": "Konu",
+      "message": "Mesaj",
+      "phone": "Telefon"
+    }
   }
 }
