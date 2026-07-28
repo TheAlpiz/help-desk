@@ -1,6 +1,7 @@
 import { ImapFlow } from "imapflow";
 import { simpleParser, ParsedMail } from "mailparser";
 import sanitizeHtml from "sanitize-html";
+import { stripQuotedReplyHtml, stripQuotedReplyText } from "../lib/email-reply-parser";
 import type { FormParsingConfig } from "@help-desk/shared";
 import { EmailFormParser } from "../services/email-form-parser.service";
 import { TicketService } from "../modules/ticket/ticket.service";
@@ -194,12 +195,13 @@ export class EmailIngestionWorker {
     }
 
     const safeHtml = parsed.html
-      ? sanitizeHtml(parsed.html, {
+      ? sanitizeHtml(stripQuotedReplyHtml(parsed.html), {
           allowedTags: sanitizeHtml.defaults.allowedTags.concat(["img"]),
           allowedAttributes: { ...sanitizeHtml.defaults.allowedAttributes, img: ["src", "alt"] },
         })
       : "";
-    const content = formMessage || safeHtml || parsed.text || "No Content";
+    const strippedText = parsed.text ? stripQuotedReplyText(parsed.text) : parsed.text;
+    const content = formMessage || safeHtml || strippedText || "No Content";
 
     // Inbound filter rules (admin-configured): drop blocked senders/subjects
     // before any ticket, contact, or attachment work happens.
