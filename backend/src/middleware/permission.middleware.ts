@@ -11,17 +11,33 @@ import { PermissionService } from "../modules/permission/permission.service";
  * and live in the services — see abac.service.ts. This middleware only answers
  * "may this user perform this kind of action at all?".
  */
+// Narrows a user's RBAC permission set down to an API token's granted scopes.
+// A token can never exceed what its owning user actually holds (enforced at mint
+// time in ApiTokenService.create), so this is a pure intersection — scope "*"
+// means "whatever the user currently holds" (stays live as the user's roles change).
+function applyTokenScopes(userPermissions: string[], scopes: string[]): string[] {
+  if (scopes.includes("*")) return userPermissions;
+  // Admin ("*") scoped down to a token: the limiting factor is purely the token's
+  // granted scopes (already validated as real permission strings at mint time).
+  if (userPermissions.includes("*")) return scopes;
+  return userPermissions.filter((p) => scopes.includes(p));
+}
+
 export const requirePermission =
   (...requiredPermissions: string[]) =>
   async (c: Context, next: Next) => {
     const user = c.get("user") as JwtPayload | undefined;
     if (!user) return ResponseHandler.unauthorized(c, "Authentication required");
 
-    const userPermissions = await PermissionService.getEffectivePermissions(
+    let userPermissions = await PermissionService.getEffectivePermissions(
       user.organizationId,
       user.userId,
       user.globalRole,
     );
+
+    if (user.apiTokenScopes) {
+      userPermissions = applyTokenScopes(userPermissions, user.apiTokenScopes);
+    }
 
     const allowed =
       userPermissions.includes("*") ||

@@ -1,32 +1,63 @@
 {
   "title": "API Anahtarları",
   "subtitle": "API entegrasyonları için kişisel erişim anahtarları oluşturun.",
-  "comingSoon": {
-    "title": "Kişisel API anahtarları",
-    "description": "Alpis'i araçlarınız, betikleriniz, CI hatlarınız ve üçüncü taraf hizmetlerle entegre etmek için kapsamlı erişim anahtarları oluşturun.",
-    "badge": "Geliştiriliyor",
-    "eta": "Q3 2025",
-    "features": {
-      "scopes": {
-        "label": "İnce taneli kapsamlar",
-        "description": "Her anahtarı tam olarak ihtiyaç duyduğu izinlerle sınırlayın — tickets:read, users:write ve daha fazlası."
-      },
-      "secure": {
-        "label": "Tasarım gereği güvenli",
-        "description": "Anahtarlar oluşturulduğunda bir kez gösterilir. Yalnızca karma öneki saklanır — sır asla."
-      },
-      "revocation": {
-        "label": "Anında iptal",
-        "description": "Diğer entegrasyonları etkilemeden herhangi bir anahtarı anında iptal edin."
-      },
-      "lastUsed": {
-        "label": "Son kullanım takibi",
-        "description": "Eski anahtarları denetlemek ve temizlemek için her anahtarın en son ne zaman kullanıldığını görün."
-      },
-      "restAccess": {
-        "label": "Tam REST erişimi",
-        "description": "Herhangi bir API isteğini doğrulayın — talepleri listeleyin, durumları güncelleyin, otomasyonları tetikleyin."
-      }
+  "newToken": "Yeni anahtar",
+  "actions": {
+    "cancel": "Vazgeç"
+  },
+  "table": {
+    "cols": {
+      "name": "Ad",
+      "token": "Anahtar",
+      "scopes": "Kapsamlar",
+      "lastUsed": "Son kullanım",
+      "status": "Durum",
+      "actions": "İşlemler"
+    },
+    "status": {
+      "active": "Aktif",
+      "revoked": "İptal edildi",
+      "expired": "Süresi doldu"
+    },
+    "never": "Hiçbir zaman",
+    "scopeCount_one": "{{count}} kapsam",
+    "scopeCount_other": "{{count}} kapsam",
+    "loadFailed": "API anahtarları yüklenemedi",
+    "empty": {
+      "title": "Henüz API anahtarı yok",
+      "create": "İlk anahtarınızı oluşturun"
     }
+  },
+  "create": {
+    "title": "Yeni API anahtarı",
+    "name": "Ad",
+    "namePlaceholder": "örn. CI hattı, Zapier entegrasyonu",
+    "scopes": "Kapsamlar",
+    "scopesHint": "Anahtar yalnızca sizin yapabildiklerinizi yapabilir — tam olarak ihtiyaç duyduklarını seçin.",
+    "loadingScopes": "Kullanılabilir kapsamlar yükleniyor…",
+    "noScopes": "Verilebilecek kapsam yok.",
+    "fullAccess": "Tam erişim (*)",
+    "expiresIn": "Son kullanma",
+    "expiryOptions": {
+      "never": "Hiçbir zaman",
+      "30d": "30 gün sonra",
+      "90d": "90 gün sonra",
+      "1y": "1 yıl sonra"
+    },
+    "submit": "Anahtar oluştur",
+    "failed": "API anahtarı oluşturulamadı"
+  },
+  "reveal": {
+    "title": "Anahtar oluşturuldu",
+    "warning": "Bu anahtarı şimdi kopyalayın — bir daha gösterilmeyecek.",
+    "copy": "Kopyala",
+    "done": "Tamam"
+  },
+  "revoke": {
+    "title": "API anahtarını iptal et",
+    "confirmPrefix": "İptal edilsin mi:",
+    "confirmSuffix": "? Bu anahtarı kullanan her entegrasyon anında çalışmayı durduracak.",
+    "failed": "Anahtar iptal edilemedi",
+    "button": "İptal et"
   }
 }

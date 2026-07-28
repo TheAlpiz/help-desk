@@ -22,6 +22,7 @@ import { ContactRouter } from "../modules/contact";
 import { NoteRouter } from "../modules/note";
 import { TicketFilterRouter } from "../modules/ticket-filter";
 import { GithubRouter } from "../modules/github";
+import { ApiTokenRouter } from "../modules/api-token";
 
 const router = new Hono({ strict: false })
   .route("/auths", AuthRouter)
@@ -47,6 +48,7 @@ const router = new Hono({ strict: false })
   .route("/conversations", messagingRouter)
   .route("/notes", NoteRouter)
   .route("/ticket-filters", TicketFilterRouter)
-  .route("/github", GithubRouter);
+  .route("/github", GithubRouter)
+  .route("/api-tokens", ApiTokenRouter);
 
 export default router;

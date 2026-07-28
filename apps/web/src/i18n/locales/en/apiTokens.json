@@ -1,32 +1,63 @@
 {
   "title": "API Tokens",
   "subtitle": "Create personal access tokens for API integrations.",
-  "comingSoon": {
-    "title": "Personal API tokens",
-    "description": "Generate scoped access tokens to integrate Alpis with your tools, scripts, CI pipelines, and third-party services.",
-    "badge": "In development",
-    "eta": "Q3 2025",
-    "features": {
-      "scopes": {
-        "label": "Fine-grained scopes",
-        "description": "Limit each token to exactly the permissions it needs — tickets:read, users:write, and more."
-      },
-      "secure": {
-        "label": "Secure by design",
-        "description": "Tokens are shown once at creation. Only a hashed prefix is stored — never the secret."
-      },
-      "revocation": {
-        "label": "Instant revocation",
-        "description": "Revoke any token immediately without affecting other integrations."
-      },
-      "lastUsed": {
-        "label": "Last-used tracking",
-        "description": "See exactly when each token was last used to audit and clean up stale keys."
-      },
-      "restAccess": {
-        "label": "Full REST access",
-        "description": "Authenticate any API request — list tickets, update statuses, trigger automations."
-      }
+  "newToken": "New token",
+  "actions": {
+    "cancel": "Cancel"
+  },
+  "table": {
+    "cols": {
+      "name": "Name",
+      "token": "Token",
+      "scopes": "Scopes",
+      "lastUsed": "Last used",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "status": {
+      "active": "Active",
+      "revoked": "Revoked",
+      "expired": "Expired"
+    },
+    "never": "Never",
+    "scopeCount_one": "{{count}} scope",
+    "scopeCount_other": "{{count}} scopes",
+    "loadFailed": "Failed to load API tokens",
+    "empty": {
+      "title": "No API tokens yet",
+      "create": "Create your first token"
     }
+  },
+  "create": {
+    "title": "New API token",
+    "name": "Name",
+    "namePlaceholder": "e.g. CI pipeline, Zapier integration",
+    "scopes": "Scopes",
+    "scopesHint": "The token can only do what you can do — pick exactly what it needs.",
+    "loadingScopes": "Loading available scopes…",
+    "noScopes": "No grantable scopes available.",
+    "fullAccess": "Full access (*)",
+    "expiresIn": "Expires",
+    "expiryOptions": {
+      "never": "Never",
+      "30d": "In 30 days",
+      "90d": "In 90 days",
+      "1y": "In 1 year"
+    },
+    "submit": "Create token",
+    "failed": "Failed to create API token"
+  },
+  "reveal": {
+    "title": "Token created",
+    "warning": "Copy this token now — it will not be shown again.",
+    "copy": "Copy",
+    "done": "Done"
+  },
+  "revoke": {
+    "title": "Revoke API token",
+    "confirmPrefix": "Revoke",
+    "confirmSuffix": "? Any integration using this token will stop working immediately.",
+    "failed": "Failed to revoke token",
+    "button": "Revoke"
   }
 }

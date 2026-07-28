@@ -18,3 +18,4 @@ export * from "./github.schema";
 export * from "./sla-escalation-rule.schema";
 export * from "./note.schema";
 export * from "./email";
+export * from "./api-token.schema";

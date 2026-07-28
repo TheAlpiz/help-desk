@@ -22,6 +22,7 @@ const DIRECT_TENANT_TABLES = [
   "ticket_filter_rule",
   "github_installation",
   "github_event",
+  "api_token",
 ];
 
 /**

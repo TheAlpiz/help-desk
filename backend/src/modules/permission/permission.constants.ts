@@ -54,6 +54,11 @@ export const PERMISSIONS = {
   ANALYTICS_VIEW: "analytics.view", // dashboards + reports
   EXPORT_READ: "export.read",
   AUDIT_READ: "audit.read",
+  // API tokens — modules/api-token (personal access tokens for programmatic API access)
+  API_TOKEN_READ: "api-token.read", // ABAC-scoped: own tokens only
+  API_TOKEN_CREATE: "api-token.create", // mint tokens scoped to own effective permissions
+  API_TOKEN_REVOKE: "api-token.revoke", // ABAC-scoped: own tokens only
+  API_TOKEN_MANAGE: "api-token.manage", // org-wide read/revoke, bypasses ABAC ownership check
 } as const;
 
 export type PermissionString = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -89,6 +94,9 @@ export const SYSTEM_ROLE_MATRIX: Record<SystemRoleName, { description: string; p
       PERMISSIONS.USER_READ, // assignee pickers (tickets/tasks) call GET /users
       PERMISSIONS.ANALYTICS_VIEW, // dashboard + reports view
       PERMISSIONS.SIGNATURE_MANAGE_OWN,
+      PERMISSIONS.API_TOKEN_READ,
+      PERMISSIONS.API_TOKEN_CREATE,
+      PERMISSIONS.API_TOKEN_REVOKE,
     ],
   },
   SUPERVISOR: {
@@ -115,6 +123,10 @@ export const SYSTEM_ROLE_MATRIX: Record<SystemRoleName, { description: string; p
       PERMISSIONS.USER_READ,
       PERMISSIONS.DEPARTMENT_READ,
       PERMISSIONS.SIGNATURE_MANAGE_OWN,
+      PERMISSIONS.API_TOKEN_READ,
+      PERMISSIONS.API_TOKEN_CREATE,
+      PERMISSIONS.API_TOKEN_REVOKE,
+      PERMISSIONS.API_TOKEN_MANAGE,
     ],
   },
   ADMIN: {

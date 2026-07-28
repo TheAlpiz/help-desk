@@ -38,6 +38,7 @@ import type { ContactRouter } from "@help-desk/backend/src/modules/contact/conta
 import type { noteRouter } from "@help-desk/backend/src/modules/note/note.route";
 import type { ticketFilterRouter } from "@help-desk/backend/src/modules/ticket-filter/ticket-filter.route";
 import type { githubRouter } from "@help-desk/backend/src/modules/github/github.route";
+import type apiTokenRouter from "@help-desk/backend/src/modules/api-token/api-token.route";
 // ─── Auth-injecting fetch ─────────────────────────────────────────────────────
 // All clients route through the shared authFetch: in-memory Bearer token injection,
 // credentialed cookies (refresh + CSRF), and single-flight refresh-and-retry on 401.
@@ -79,6 +80,7 @@ const contact = hc<typeof ContactRouter>("/api/contact/", opts);
 const notes = hc<typeof noteRouter>("/api/notes/", opts);
 const ticketFilters = hc<typeof ticketFilterRouter>("/api/ticket-filters/", opts);
 const github = hc<typeof githubRouter>("/api/github/", opts);
+const apiTokens = hc<typeof apiTokenRouter>("/api/api-tokens/", opts);
 // ─── Unified api object ───────────────────────────────────────────────────────
 
 export const api = {
@@ -104,4 +106,5 @@ export const api = {
   notes,
   ticketFilters,
   github,
+  apiTokens,
 };

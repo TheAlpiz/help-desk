@@ -253,6 +253,13 @@
       "when": 1783002565920,
       "tag": "0035_pink_brother_voodoo",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1785221679327,
+      "tag": "0036_same_ricochet",
+      "breakpoints": true
     }
   ]
 }
