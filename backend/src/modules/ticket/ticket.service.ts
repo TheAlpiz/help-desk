@@ -7,6 +7,7 @@ import { ticketTag } from "./ticket-tag.schema";
 import { contact } from "../contact/contact.schema";
 import { user } from "../user/user.schema";
 import { auditLog } from "../audit-log/audit-log.schema";
+import { attachment } from "../attachment/attachment.schema";
 import { withTenantTransaction } from "../../infra/db/index";
 import { emailDeliveryQueue } from "../../workers/email-delivery.worker";
 import { getPublishedTemplate } from "../email/template-dispatch";
@@ -21,6 +22,7 @@ type AddMessageInput = {
   type: "PUBLIC_REPLY" | "INTERNAL_NOTE";
   emailMessageId?: string;
   contactId?: string;
+  attachmentIds?: string[];
 };
 import { SlaService } from "../sla/sla.service";
 
@@ -285,7 +287,16 @@ export const TicketService = {
 
   addMessage: async (tenantId: string, ticketId: string, actorId: string | null, input: AddMessageInput) => {
     let outgoing:
-      | { mailboxId: string; to: string; subject: string; html: string; senderId?: string | null; inReplyTo?: string; references?: string }
+      | {
+          mailboxId: string;
+          to: string;
+          subject: string;
+          html: string;
+          senderId?: string | null;
+          inReplyTo?: string;
+          references?: string;
+          attachmentIds?: string[];
+        }
       | null = null;
 
     const result = await withTenantTransaction(tenantId, async (tx) => {
@@ -326,6 +337,25 @@ export const TicketService = {
             .limit(1);
 
           const threadId = lastInbound[0]?.emailMessageId ?? undefined;
+
+          // Only attach files that are actually this ticket's own attachments —
+          // never trust a client-supplied id without checking it's in scope.
+          let validAttachmentIds: string[] | undefined;
+          if (input.attachmentIds?.length) {
+            const rows = await tx
+              .select({ id: attachment.id })
+              .from(attachment)
+              .where(
+                and(
+                  inArray(attachment.id, input.attachmentIds),
+                  eq(attachment.organizationId, tenantId),
+                  eq(attachment.entityType, "TICKET"),
+                  eq(attachment.entityId, ticketId),
+                ),
+              );
+            if (rows.length > 0) validAttachmentIds = rows.map((r) => r.id);
+          }
+
           outgoing = {
             mailboxId: t.mailboxId,
             to: contactRow[0].email,
@@ -334,6 +364,7 @@ export const TicketService = {
             senderId: actorId,
             inReplyTo: threadId,
             references: threadId,
+            attachmentIds: validAttachmentIds,
           };
         }
       }
@@ -342,7 +373,16 @@ export const TicketService = {
     });
 
     const job = outgoing as
-      | { mailboxId: string; to: string; subject: string; html: string; senderId?: string | null; inReplyTo?: string; references?: string }
+      | {
+          mailboxId: string;
+          to: string;
+          subject: string;
+          html: string;
+          senderId?: string | null;
+          inReplyTo?: string;
+          references?: string;
+          attachmentIds?: string[];
+        }
       | null;
     if (job) {
       // Wrap the agent's reply in the org's published "agent_replied" template

@@ -16,6 +16,9 @@ export const addMessageSchema = z.object({
   content: z.string().min(1),
   type: z.enum(["PUBLIC_REPLY", "INTERNAL_NOTE"]).default("PUBLIC_REPLY"),
   emailMessageId: z.string().max(512).optional(),
+  // Attachment rows already uploaded + linked to this ticket (entityType
+  // "TICKET"). For PUBLIC_REPLY, these are also attached to the outbound email.
+  attachmentIds: z.array(z.string().uuid()).max(10).optional(),
 });
 
 export const assignTicketSchema = z.object({
