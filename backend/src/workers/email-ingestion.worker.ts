@@ -6,7 +6,7 @@ import type { FormParsingConfig } from "@help-desk/shared";
 import { EmailFormParser } from "../services/email-form-parser.service";
 import { TicketService } from "../modules/ticket/ticket.service";
 import { TicketFilterService } from "../modules/ticket-filter/ticket-filter.service";
-import { StorageService } from "../services/storage.service";
+import { AttachmentService } from "../modules/attachment/attachment.service";
 import { withTenantTransaction, withSuperAdminTransaction } from "../infra/db";
 import { contact } from "../modules/contact/contact.schema";
 import { mailbox as mailboxTable } from "../modules/mailbox/mailbox.schema";
@@ -243,29 +243,14 @@ export class EmailIngestionWorker {
       if (match?.[1]) targetTicketId = match[1];
     }
 
-    // Save attachments
-    const attachmentUrls: string[] = [];
-    for (const attachment of parsed.attachments) {
-      try {
-        const url = await StorageService.saveAttachment(
-          attachment.filename || "attachment",
-          attachment.content
-        );
-        attachmentUrls.push(url);
-      } catch (err) {
-        console.error("EmailIngestionWorker: Failed to save attachment:", err);
-      }
-    }
-
-    const fullContent =
-      content + (attachmentUrls.length > 0 ? `\n\nAttachments: ${attachmentUrls.join(", ")}` : "");
-
     const emailMessageId = parsed.messageId ?? undefined;
+    let resolvedTicketId: string | null = null;
 
     if (targetTicketId) {
       try {
-        const replyInput = { content: fullContent, type: "PUBLIC_REPLY" as const, emailMessageId, contactId };
+        const replyInput = { content, type: "PUBLIC_REPLY" as const, emailMessageId, contactId };
         await TicketService.addMessage(this.organizationId, targetTicketId, null, replyInput);
+        resolvedTicketId = targetTicketId;
         console.log(`EmailIngestionWorker: Added reply to ticket ${targetTicketId}`);
       } catch (err) {
         console.error(`EmailIngestionWorker: Failed to add message to ticket ${targetTicketId}:`, err);
@@ -274,15 +259,35 @@ export class EmailIngestionWorker {
       try {
         const ticketInput = {
           subject,
-          initialMessage: fullContent,
+          initialMessage: content,
           priority: "medium" as const,
           mailboxId: this.mailboxId,
           emailMessageId,
         };
         const created = await TicketService.createTicketFromEmail(this.organizationId, contactId, ticketInput);
+        resolvedTicketId = created.id;
         console.log(`EmailIngestionWorker: Created ticket ${created.id} from email "${subject}"`);
       } catch (err) {
         console.error("EmailIngestionWorker: Failed to create ticket from email:", err);
+      }
+    }
+
+    // Attachments are linked to the real ticket once it's known — not appended
+    // as text — so they show up in the ticket's actual attachments panel
+    // (entityType "TICKET") instead of as a raw path string in the message body.
+    if (resolvedTicketId) {
+      for (const att of parsed.attachments) {
+        try {
+          await AttachmentService.ingestServerSide(this.organizationId, {
+            entityType: "TICKET",
+            entityId: resolvedTicketId,
+            filename: att.filename || "attachment",
+            mimeType: att.contentType || "application/octet-stream",
+            buffer: att.content,
+          });
+        } catch (err) {
+          console.error(`EmailIngestionWorker: Failed to ingest attachment for ticket ${resolvedTicketId}:`, err);
+        }
       }
     }
   }

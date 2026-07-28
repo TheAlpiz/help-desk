@@ -181,7 +181,9 @@
     "notePlaceholder": "Write an internal note...",
     "sending": "Sending...",
     "sendReply": "Send Reply",
-    "addNote": "Add Note"
+    "addNote": "Add Note",
+    "attachFile": "Attach file",
+    "removeAttachment": "Remove attachment"
   },
   "tags": {
     "title": "Tags",

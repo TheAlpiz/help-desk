@@ -6,9 +6,9 @@ import DOMPurify from "dompurify";
 import {
   ChevronLeft, AlertCircle, AlertTriangle, Minus, Lock, Send, Tag, X, Merge,
   Bold, Italic, List, ListOrdered, Quote, Code, Link2, Undo2, Redo2,
-  Mail, Phone, Building2, ExternalLink, ArrowRightLeft, Zap,
+  Mail, Phone, Building2, ExternalLink, ArrowRightLeft, Zap, Paperclip, Loader2,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, authFetch } from "@/lib/api";
 import { useAppStore } from "@/store";
 import type { UpdateTicketStatusInput, UpdatePriorityInput } from "@help-desk/shared";
 import { TicketAttachments } from "@/features/tickets/TicketAttachments";
@@ -955,6 +955,34 @@ function ConvertToTaskButton({ ticket, ticketId }: { ticket: any; ticketId: stri
   );
 }
 
+// ─── Reply attachments ────────────────────────────────────────────────────────
+// Staged immediately on pick (uploaded to storage, no DB row yet); linked to
+// the ticket — and, for a public reply, to the outbound email — on send.
+
+type StagedResult = { storageKey: string; filename: string; mimeType: string; sizeBytes: number };
+type StagedFile = {
+  id: string;
+  name: string;
+  status: "uploading" | "ready" | "error";
+  result?: StagedResult;
+  error?: string;
+};
+
+async function stageFile(file: File): Promise<StagedResult> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await authFetch("/api/attachments/stage", { method: "POST", body: fd });
+  const body = (await res.json().catch(() => null)) as any;
+  if (!res.ok) throw new Error(body?.error?.message || body?.message || "Upload failed");
+  return body.data as StagedResult;
+}
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 // ─── Ticket detail ────────────────────────────────────────────────────────────
 
 function TicketDetail() {
@@ -966,6 +994,34 @@ function TicketDetail() {
   const [replyType, setReplyType] = useState<"PUBLIC_REPLY" | "INTERNAL_NOTE">(
     "PUBLIC_REPLY",
   );
+  const [stagedFiles, setStagedFiles] = useState<StagedFile[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const onPickFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const picked = Array.from(files).map((file) => ({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      file,
+    }));
+    setStagedFiles((prev) => [
+      ...prev,
+      ...picked.map((p) => ({ id: p.id, name: p.file.name, status: "uploading" as const })),
+    ]);
+    for (const p of picked) {
+      try {
+        const result = await stageFile(p.file);
+        setStagedFiles((prev) =>
+          prev.map((f) => (f.id === p.id ? { ...f, status: "ready", result } : f)),
+        );
+      } catch (err: any) {
+        setStagedFiles((prev) =>
+          prev.map((f) => (f.id === p.id ? { ...f, status: "error", error: err.message } : f)),
+        );
+      }
+    }
+  };
+
+  const removeStagedFile = (id: string) => setStagedFiles((prev) => prev.filter((f) => f.id !== id));
 
   const { data: ticketData, isLoading: ticketLoading } = useQuery({
     queryKey: ["ticket", ticketId],
@@ -991,9 +1047,32 @@ function TicketDetail() {
 
   const replyMutation = useMutation({
     mutationFn: async () => {
+      // Link each staged file to the ticket now (entityId is already known,
+      // unlike a brand-new chat message) so their ids can ride along on the
+      // message create call — that's what lets the backend attach them to the
+      // outbound email in the same request.
+      const ready = stagedFiles.filter((f) => f.status === "ready" && f.result);
+      const attachmentIds: string[] = [];
+      for (const f of ready) {
+        const confirmRes = await api.attachments.confirm.$post({
+          json: {
+            storageKey: f.result!.storageKey,
+            entityType: "TICKET",
+            entityId: ticketId,
+            filename: f.result!.filename,
+            mimeType: f.result!.mimeType,
+            sizeBytes: f.result!.sizeBytes,
+          },
+        });
+        if (confirmRes.ok) {
+          const body = (await confirmRes.json()) as any;
+          if (body?.data?.id) attachmentIds.push(body.data.id);
+        }
+      }
+
       const res = await api.tickets[":id"]["messages"].$post({
         param: { id: ticketId },
-        json: { content: reply, type: replyType },
+        json: { content: reply, type: replyType, attachmentIds: attachmentIds.length ? attachmentIds : undefined },
       });
       if (!res.ok) throw new Error(t("errors.failedSend"));
       return res.json();
@@ -1001,7 +1080,9 @@ function TicketDetail() {
     onSuccess: () => {
       setReply("");
       setReplyKey((k) => k + 1); // unmount/remount editor to clear it
+      setStagedFiles([]);
       queryClient.invalidateQueries({ queryKey: ["ticket-messages", ticketId] });
+      queryClient.invalidateQueries({ queryKey: ["attachments", "TICKET", ticketId] });
     },
   });
 
@@ -1174,10 +1255,64 @@ function TicketDetail() {
               onChange={setReply}
               className={replyType === "INTERNAL_NOTE" ? "border-amber-500/30" : ""}
             />
-            <div className="mt-2 flex justify-end">
+
+            {stagedFiles.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {stagedFiles.map((f) => (
+                  <span
+                    key={f.id}
+                    className={`inline-flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-md text-[11px] border ${
+                      f.status === "error"
+                        ? "bg-error-container/20 border-error/20 text-error"
+                        : "bg-white/5 border-outline-variant text-on-surface-variant"
+                    }`}
+                    title={f.status === "error" ? f.error : f.result ? formatBytes(f.result.sizeBytes) : undefined}
+                  >
+                    {f.status === "uploading" ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <Paperclip className="w-3 h-3" />
+                    )}
+                    <span className="max-w-[140px] truncate">{f.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => removeStagedFile(f.id)}
+                      className="text-on-surface-variant/40 hover:text-error transition-colors"
+                      aria-label={t("detail.removeAttachment")}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-2 flex items-center justify-between">
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  onPickFiles(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-on-surface-variant/60 hover:text-on-surface border border-outline-variant rounded-lg hover:bg-white/5 transition-colors"
+                title={t("detail.attachFile")}
+              >
+                <Paperclip className="w-3.5 h-3.5" />
+              </button>
               <button
                 onClick={() => replyMutation.mutate()}
-                disabled={!reply.trim() || replyMutation.isPending}
+                disabled={
+                  !reply.trim() ||
+                  replyMutation.isPending ||
+                  stagedFiles.some((f) => f.status === "uploading")
+                }
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-primary text-on-primary text-xs font-semibold rounded-lg hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 <Send className="w-3.5 h-3.5" />

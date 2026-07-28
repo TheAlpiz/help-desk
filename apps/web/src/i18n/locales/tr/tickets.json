@@ -181,7 +181,9 @@
     "notePlaceholder": "İç not yazın...",
     "sending": "Gönderiliyor...",
     "sendReply": "Yanıt Gönder",
-    "addNote": "Not Ekle"
+    "addNote": "Not Ekle",
+    "attachFile": "Dosya ekle",
+    "removeAttachment": "Eki kaldır"
   },
   "tags": {
     "title": "Etiketler",

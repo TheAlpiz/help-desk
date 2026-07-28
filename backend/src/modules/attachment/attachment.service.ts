@@ -84,6 +84,39 @@ export const AttachmentService = {
     });
   },
 
+  // Server-side ingestion (e.g. inbound email attachments) — no browser is
+  // involved, so upload + DB row happen in one step instead of the two-phase
+  // presigned-URL dance. uploaderId is left null (schema: "can be null if
+  // system/email").
+  ingestServerSide: async (
+    tenantId: string,
+    input: { entityType: string; entityId: string; filename: string; mimeType: string; buffer: Buffer },
+  ) => {
+    const safeFilename = input.filename.replace(/[^a-zA-Z0-9.\-_]/g, "");
+    const storageKey = `${tenantId}/${input.entityType.toLowerCase()}/${input.entityId}/${uuidv4()}-${safeFilename}`;
+
+    await minioClient.putObject(BUCKET_NAME, storageKey, input.buffer, input.buffer.length, {
+      "Content-Type": input.mimeType,
+    });
+
+    return withTenantTransaction(tenantId, async (tx) => {
+      const [row] = await tx
+        .insert(attachment)
+        .values({
+          organizationId: tenantId,
+          entityType: input.entityType,
+          entityId: input.entityId,
+          filename: safeFilename,
+          mimeType: input.mimeType,
+          sizeBytes: input.buffer.length,
+          storageKey,
+          uploaderId: null,
+        })
+        .returning();
+      return row;
+    });
+  },
+
   findByEntity: async (tenantId: string, entityType: string, entityId: string) => {
     return withTenantTransaction(tenantId, async (tx) =>
       tx
