@@ -23,7 +23,7 @@ export const ticketRouter = new Hono<{
   Variables: { tenantId: string; user: JwtPayload; permissions: string[] };
 }>()
   .use("*", authMiddleware())
-  .get("/", requirePermission("ticket.read"), async (c) => {
+  .get("/", requirePermission("ticket.read", "ticket.read.all"), async (c) => {
     const tenantId = c.get("tenantId");
     if (!tenantId) return ResponseHandler.unauthorized(c, "Tenant ID required");
     const user = c.get("user");
@@ -63,7 +63,7 @@ export const ticketRouter = new Hono<{
       return ResponseHandler.badRequest(c, error.message);
     }
   })
-  .get("/:id", requirePermission("ticket.read"), async (c) => {
+  .get("/:id", requirePermission("ticket.read", "ticket.read.all"), async (c) => {
     const tenantId = c.get("tenantId");
     if (!tenantId) return ResponseHandler.unauthorized(c, "Tenant ID required");
     const id = c.req.param("id") as string;
@@ -80,7 +80,7 @@ export const ticketRouter = new Hono<{
       return ResponseHandler.badRequest(c, error.message);
     }
   })
-  .get("/:id/messages", requirePermission("ticket.read"), async (c) => {
+  .get("/:id/messages", requirePermission("ticket.read", "ticket.read.all"), async (c) => {
     const tenantId = c.get("tenantId");
     if (!tenantId) return ResponseHandler.unauthorized(c, "Tenant ID required");
     const id = c.req.param("id") as string;
@@ -291,7 +291,7 @@ export const ticketRouter = new Hono<{
       return ResponseHandler.badRequest(c, error.message);
     }
   })
-  .get("/:id/history", requirePermission("ticket.read"), async (c) => {
+  .get("/:id/history", requirePermission("ticket.read", "ticket.read.all"), async (c) => {
     const tenantId = c.get("tenantId");
     const id = c.req.param("id") as string;
     try {
@@ -301,7 +301,7 @@ export const ticketRouter = new Hono<{
       return ResponseHandler.badRequest(c, error.message);
     }
   })
-  .get("/:id/links", requirePermission("ticket.read"), async (c) => {
+  .get("/:id/links", requirePermission("ticket.read", "ticket.read.all"), async (c) => {
     const tenantId = c.get("tenantId");
     const id = c.req.param("id") as string;
     try {
@@ -334,7 +334,7 @@ export const ticketRouter = new Hono<{
       }
     },
   )
-  .get("/:id/tags", requirePermission("ticket.read"), async (c) => {
+  .get("/:id/tags", requirePermission("ticket.read", "ticket.read.all"), async (c) => {
     const tenantId = c.get("tenantId");
     if (!tenantId) return ResponseHandler.unauthorized(c, "Tenant ID required");
     const id = c.req.param("id") as string;
