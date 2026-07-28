@@ -1,5 +1,8 @@
 {
   "title": "Settings",
+  "errors": {
+    "generic": "Something went wrong"
+  },
   "tabs": {
     "general": "General",
     "branding": "Branding",

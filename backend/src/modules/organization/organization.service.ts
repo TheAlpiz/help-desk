@@ -1,8 +1,10 @@
 import { and, eq } from "drizzle-orm";
+import { v4 as uuidv4 } from "uuid";
 import { organization, NewOrganization } from "./organization.schema";
 import { user } from "../user/user.schema";
 import { withTenantTransaction, withSuperAdminTransaction } from "../../infra/db";
 import { PermissionService } from "../permission/permission.service";
+import { minioClient, PUBLIC_BUCKET_NAME, publicObjectUrl } from "../../infra/minio";
 
 export const OrganizationService = {
   // Only Super Admins can fetch all orgs
@@ -100,6 +102,35 @@ export const OrganizationService = {
       const [row] = await tx
         .update(organization)
         .set({ branding: config as any })
+        .where(eq(organization.id, tenantId))
+        .returning({ branding: organization.branding });
+      return row?.branding ?? null;
+    });
+  },
+
+  // Uploads the logo to MinIO's public bucket (a permanent, anonymously-readable
+  // URL — required since outbound emails embed it via {{organization_logo_url}}
+  // and mail clients fetch images unauthenticated) and merges the resulting URL
+  // into the org's existing branding config. Never store the image bytes
+  // themselves in Postgres (see CLAUDE.md: files belong in MinIO, not the DB).
+  uploadLogo: async (tenantId: string, buffer: Buffer, mimeType: string) => {
+    const ext = mimeType.split("/")[1]?.replace("+xml", "") || "png";
+    const storageKey = `${tenantId}/branding/logo-${uuidv4()}.${ext}`;
+    await minioClient.putObject(PUBLIC_BUCKET_NAME, storageKey, buffer, buffer.length, {
+      "Content-Type": mimeType,
+    });
+    const logoUrl = publicObjectUrl(storageKey);
+
+    return withTenantTransaction(tenantId, async (tx) => {
+      const [existing] = await tx
+        .select({ branding: organization.branding })
+        .from(organization)
+        .where(eq(organization.id, tenantId))
+        .limit(1);
+      const merged = { ...((existing?.branding as object) ?? {}), logoUrl };
+      const [row] = await tx
+        .update(organization)
+        .set({ branding: merged as any })
         .where(eq(organization.id, tenantId))
         .returning({ branding: organization.branding });
       return row?.branding ?? null;

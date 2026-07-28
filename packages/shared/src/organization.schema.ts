@@ -65,11 +65,13 @@ export const businessHoursConfigSchema = z.object({
 
 export type BusinessHoursConfig = z.infer<typeof businessHoursConfigSchema>;
 
-// Branding. Logo is a data URL (small images only); brand color is a #rrggbb hex.
+// Branding. Logo is a hosted URL (uploaded via POST /organizations/branding/logo,
+// stored in MinIO — never a data: URI, since email clients block/strip those and
+// they blow past Gmail's ~102KB clip threshold). Brand color is a #rrggbb hex.
 export const brandingConfigSchema = z.object({
   logoUrl: z
     .string()
-    .max(2_500_000, "validation.logoTooLarge")
+    .max(2048, "validation.logoUrlTooLong")
     .nullable()
     .optional(),
   supportEmail: z

@@ -116,7 +116,11 @@ export async function buildVariableMap(
     organization_website: orgBranding.website ?? (orgRow?.domain ? `https://${orgRow.domain}` : ""),
     organization_support_url: `${base}/portal`,
     organization_portal_url: base,
-    organization_logo_url: orgBranding.logoUrl ?? "",
+    // Never embed a data: URI here — mail clients block/strip inline base64
+    // images, and a large one alone can push a message past Gmail's ~102KB
+    // clip threshold. Only a hosted URL (see OrganizationService.uploadLogo)
+    // is usable in outbound mail.
+    organization_logo_url: orgBranding.logoUrl?.startsWith("data:") ? "" : (orgBranding.logoUrl ?? ""),
 
     // ── System ────────────────────────────────────────────────────────────
     current_date: now.toLocaleDateString(),

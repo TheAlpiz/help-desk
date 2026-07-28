@@ -223,6 +223,7 @@ function BrandingSettings() {
   const [brandColor, setBrandColor] = useState("#c0c1ff");
   const [localError, setLocalError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ["org-branding"],
@@ -261,16 +262,27 @@ function BrandingSettings() {
     },
   });
 
-  const onPickLogo = (file: File | undefined) => {
+  const onPickLogo = async (file: File | undefined) => {
     setLocalError(null);
     if (!file) return;
     if (file.size > MAX_LOGO_BYTES) {
       setLocalError(t("branding.logoHint"));
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => setLogoUrl(reader.result as string);
-    reader.readAsDataURL(file);
+    setUploadingLogo(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await authFetch("/api/organizations/branding/logo", { method: "POST", body: fd });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error?.message || body?.message || t("branding.logoHint"));
+      setLogoUrl(body?.data?.logoUrl ?? null);
+      qc.invalidateQueries({ queryKey: ["org-branding"] });
+    } catch (err: any) {
+      setLocalError(err.message || t("errors.generic"));
+    } finally {
+      setUploadingLogo(false);
+    }
   };
 
   const colorValid = HEX_RE.test(brandColor);
@@ -323,10 +335,15 @@ function BrandingSettings() {
               onChange={(e) => onPickLogo(e.target.files?.[0])}
             />
             <div className="flex items-center gap-2">
-              <Button variant="secondary" onClick={() => fileRef.current?.click()}>
-                {t("branding.uploadLogo")}
+              <Button
+                variant="secondary"
+                onClick={() => fileRef.current?.click()}
+                disabled={uploadingLogo}
+                loading={uploadingLogo}
+              >
+                {!uploadingLogo && t("branding.uploadLogo")}
               </Button>
-              {logoUrl && (
+              {logoUrl && !uploadingLogo && (
                 <button
                   onClick={() => setLogoUrl(null)}
                   className="text-xs text-on-surface-variant/50 hover:text-error transition-colors"

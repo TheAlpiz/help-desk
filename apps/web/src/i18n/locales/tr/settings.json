@@ -1,5 +1,8 @@
 {
   "title": "Ayarlar",
+  "errors": {
+    "generic": "Bir şeyler ters gitti"
+  },
   "tabs": {
     "general": "Genel",
     "branding": "Marka",

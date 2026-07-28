@@ -32,17 +32,42 @@ export const minioPresignClient = makePresignClient();
 export const BUCKET_NAME = "helpdesk-attachments";
 export const AUDIT_ARCHIVE_BUCKET = "helpdesk-audit-archives";
 export const TICKET_ARCHIVE_BUCKET = "helpdesk-ticket-archives";
+// Anonymously world-readable — only for assets that must load in third-party
+// contexts without auth (email clients fetching {{organization_logo_url}}).
+// Never put anything tenant-sensitive here; use BUCKET_NAME + presigned URLs.
+export const PUBLIC_BUCKET_NAME = "helpdesk-public";
+
+const PUBLIC_READ_POLICY = (bucket: string) => JSON.stringify({
+  Version: "2012-10-17",
+  Statement: [
+    {
+      Effect: "Allow",
+      Principal: { AWS: ["*"] },
+      Action: ["s3:GetObject"],
+      Resource: [`arn:aws:s3:::${bucket}/*`],
+    },
+  ],
+});
 
 export const initMinio = async () => {
   try {
-    for (const bucket of [BUCKET_NAME, AUDIT_ARCHIVE_BUCKET, TICKET_ARCHIVE_BUCKET]) {
+    for (const bucket of [BUCKET_NAME, AUDIT_ARCHIVE_BUCKET, TICKET_ARCHIVE_BUCKET, PUBLIC_BUCKET_NAME]) {
       const exists = await minioClient.bucketExists(bucket);
       if (!exists) {
         await minioClient.makeBucket(bucket, "us-east-1");
         console.log(`MinIO: Bucket '${bucket}' created.`);
       }
     }
+    // Idempotent — cheap to re-apply every boot, and catches a bucket that
+    // already existed (e.g. from an older deploy) without the public policy.
+    await minioClient.setBucketPolicy(PUBLIC_BUCKET_NAME, PUBLIC_READ_POLICY(PUBLIC_BUCKET_NAME));
   } catch (err) {
     console.error("MinIO Initialization Error:", err);
   }
 };
+
+/** Permanent public URL for an object in PUBLIC_BUCKET_NAME (no expiry, unlike presigned URLs). */
+export function publicObjectUrl(storageKey: string): string {
+  const base = env.MINIO_PUBLIC_URL || `${env.MINIO_USE_SSL ? "https" : "http"}://${env.MINIO_ENDPOINT}:${env.MINIO_PORT}`;
+  return `${base.replace(/\/$/, "")}/${PUBLIC_BUCKET_NAME}/${storageKey}`;
+}

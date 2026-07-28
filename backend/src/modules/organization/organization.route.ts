@@ -82,6 +82,29 @@ const router = new Hono<{ Variables: { tenantId: string; user: JwtPayload } }>()
     }
   })
 
+  // Logo upload — stores the file in MinIO's public bucket and saves a short,
+  // permanent hosted URL as branding.logoUrl (never the raw image bytes).
+  .post("/branding/logo", requirePermission("organization.manage"), async (c) => {
+    try {
+      const tenantId = c.get("tenantId");
+      if (!tenantId) return ResponseHandler.unauthorized(c, "Tenant ID required");
+
+      const form = await c.req.formData();
+      const file = form.get("file");
+      if (!file || typeof file === "string") return ResponseHandler.badRequest(c, "file is required");
+
+      const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/svg+xml", "image/webp"];
+      if (!ALLOWED_TYPES.includes(file.type)) return ResponseHandler.badRequest(c, "Unsupported image type");
+      if (file.size > 2 * 1024 * 1024) return ResponseHandler.badRequest(c, "Logo exceeds 2MB limit");
+
+      const buffer = Buffer.from(await file.arrayBuffer());
+      const data = await OrganizationService.uploadLogo(tenantId, buffer, file.type);
+      return c.json({ success: true, data, message: "Uploaded logo" });
+    } catch (error: any) {
+      return ResponseHandler.badRequest(c, error?.message || "Failed to upload logo");
+    }
+  })
+
   .get("/retention", async (c) => {
     try {
       const tenantId = c.get("tenantId");
